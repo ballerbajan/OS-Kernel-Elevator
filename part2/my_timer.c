@@ -28,23 +28,28 @@ static int __init timerInit(void){
     // create proc file in root -> proc
     // uses our file operations table
     proc_create(PROC_NAME,0,NULL,&my_timer_fops);
-    printk(KERN_INFO "hello_mod: loaded\n");
+    // printk(KERN_INFO "hello_mod: loaded\n");
     return 0;
 }
 
 static void __exit timerExit(void){
     remove_proc_entry(PROC_NAME, NULL);
-    printk(KERN_INFO "hello_mod: unloaded\n");
+    // printk(KERN_INFO "hello_mod: unloaded\n");
 }
 
 static int showTimer(struct seq_file *m, void *v){
     struct timespec64 ts;
     ktime_get_real_ts64(&ts);
-    currentTimeS = ts.tv_sec;
-    currentTimeNS = ts.tv_nsec;
+    currentTimeS = ts.tv_sec; // in sec
+    currentTimeNS = ts.tv_nsec; // in nano sec
+    long long int totalNS = currentTimeS * 1000000000LL + currentTimeNS; // total NS for subtraction
+    long long int elapsedNS;
+    if (counter > 0){
+        elapsedNS = totalNS - (previousTimeS * 1000000000LL + previousTimeNS);
+    }
     seq_printf(m, "current time: %lld.%09lld\n", (long long int)currentTimeS, (long long int)currentTimeNS);
     if (counter > 0){
-        seq_printf(m, "elapsed time: %lld.%09lld\n", (long long int)currentTimeS-(long long int)previousTimeS, ((long long int)currentTimeNS-(long long int)previousTimeNS)%1000000000LL);
+        seq_printf(m, "elapsed time: %lld.%09lld\n", elapsedNS / 1000000000LL, elapsedNS % 1000000000LL);
     }
     previousTimeS = currentTimeS;
     previousTimeNS = currentTimeNS; // set previous time
