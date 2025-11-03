@@ -1,6 +1,7 @@
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/proc_fs.h>
+#include <linux/string.h>
 
 
 MODULE_LICENSE("GPL");
@@ -10,6 +11,15 @@ MODULE_LICENSE("GPL");
 #define ENTRY_NAME "elevator" // for creating procfile, the name
 #define PERMS 0644 // its perms
 #define PARENT NULL // its parents
+
+struct elevator{
+    char state[10000];
+    int currFloor;
+    int currLoad;
+};
+
+// one elevator global
+static struct elevator *elevator;
 
 // declaring the syscall functions
 int start_elevator(void);                                                           // starts the elevator to pick up and drop off passengers
@@ -25,6 +35,12 @@ extern int (*STUB_stop_elevator)(void);
 
 // syscall function for start elevator
 int start_elevator(void) {
+    if (elevator) 
+        return 1; // elevator elxists
+    elevator = kmalloc(sizeof(*elevator), GFP_KERNEL);
+    elevator->currFloor = 1;
+    elevator->currLoad = 0;
+    strcpy(elevator->state, "IDLE");
     return 0;
 }
 
@@ -42,7 +58,7 @@ static struct proc_dir_entry* elevator_entry;
 
 static ssize_t elevator_read(struct file *file, char __user *ubuf, size_t count, loff_t *ppos)
 {
-    char buf[10000];
+    char buf[1000];
     int len = 0;
 
     len = sprintf(buf, "Elevator state: \n");
@@ -80,7 +96,7 @@ static void __exit elevator_exit(void)
     STUB_start_elevator = NULL;
 	STUB_issue_request = NULL;
 	STUB_stop_elevator = NULL;
-    
+
     proc_remove(elevator_entry);
 }
 
