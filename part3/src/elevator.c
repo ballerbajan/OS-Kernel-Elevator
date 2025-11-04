@@ -2,7 +2,10 @@
 #include <linux/module.h>
 #include <linux/proc_fs.h>
 #include <linux/string.h>
-
+#include <linux/list.h>
+#include <linux/kthread.h>
+#include <linux/sched.h>
+#include <linux/delay.h>
 
 MODULE_LICENSE("GPL");
 // MODULE_AUTHOR("cop4610t");
@@ -12,15 +15,7 @@ MODULE_LICENSE("GPL");
 #define PERMS 0644 // its perms
 #define PARENT NULL // its parents
 
-struct elevator{
-    char state[10000];
-    int currFloor;
-    int currLoad;
-};
-
-// one elevator global
-static struct elevator *elevator;
-
+int runElevator(void);
 // declaring the syscall functions
 int start_elevator(void);                                                           // starts the elevator to pick up and drop off passengers
 int issue_request(int start_floor, int destination_floor, int type);                // add passengers requests to specific floors
@@ -33,25 +28,101 @@ extern int (*STUB_start_elevator)(void);
 extern int (*STUB_issue_request)(int,int,int);
 extern int (*STUB_stop_elevator)(void);
 
+enum elevatorState {
+    OFFLINE,
+    IDLE,
+    LOADING,
+    UP,
+    DOWN,
+};
+
+// INIT_LIST_HEAD(&head)
+// list_add_tail(&node, &list) to add pet to list
+struct elevator{
+    // OFFLINE: when the module is installed but the elevator isn't running (initial state)
+    // IDLE: elevator is stopped on a floor because there are no more pets to service
+    // LOADING: elevator is stopped on a floor to load and unload pets
+    // UP: elevator is moving from a lower floor to a higher floor
+    // DOWN: elevator is moving from a higher floor to a lower floor
+    enum elevatorState state = OFFLINE;
+    int currFloor; // 1 - 5
+    int currLoad; // max pets is 5
+    struct list_head petsInElevator; // linked list of pets
+    // max weight is 50lbs
+};
+
+// one elevator global
+static struct elevator *elevator;
+
+struct pet{
+    // 0. Chihuahua: 3 lbs
+    // 1. Pug: 14 lbs
+    // 2. Pughuahua: 10 lbs
+    // 3. Dachshund: 16 lbs
+    int type;
+    int weight;
+    int start;
+    int dest;
+    struct list_head node;
+};
+
+struct floor{
+    struct list_head petsOnFloor; // list of pets on floor
+};
+
+static struct floor floors[5]; // simulates our building; requests add to here
+
 // syscall function for start elevator
 int start_elevator(void) {
     if (elevator) 
-        return 1; // elevator elxists
+        return 1; // elevator exists
+    
     elevator = kmalloc(sizeof(*elevator), GFP_KERNEL);
     elevator->currFloor = 1;
     elevator->currLoad = 0;
-    strcpy(elevator->state, "IDLE");
+    INIT_LIST_HEAD(&elevator->petsInElevator);
+
+    elevator->state = IDLE;
+
+    int i;
+    for (i = 0; i < 5; i++) {
+        INIT_LIST_HEAD(&floors[i].petsOnFloor);
+    }
+
+	printk(KERN_NOTICE "elevator started");
     return 0;
 }
 
 // syscall function for issue request
+// should call a worker that handles the request in a thread
 int issue_request(int start_floor, int destination_floor, int type) {
     return 0;
 }
 
 // syscall function for stop elevator
 int stop_elevator(void) {
+    // we need to check to see if there are pets on the elevator and let them off
+
+    // free pets on floors
+    struct pet *p, *tmp;
+    int i = 0;
+    for (i = 0; i < 5; i++) {
+        list_for_each_entry_safe(p, tmp, &floor[i].petsOnFloor, node) {
+            list_del(&p->node);  // remove from the list
+            kfree(p);            // free the memory
+        }
+    }
+
+    // free elevator
+    kfree(elevator);
     return 0;
+}
+
+// runs elevator; here we will implement the logic of the elevator
+int runElevator(void){
+    while(1){
+
+    }
 }
 
 static struct proc_dir_entry* elevator_entry;
