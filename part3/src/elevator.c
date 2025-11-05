@@ -193,6 +193,7 @@ void handleFloor(int floor) {
         if (p->dest == floor) {
             list_del(&p->node);
             kfree(p);
+            elevator->currLoad--;
         }
     }
     
@@ -200,11 +201,14 @@ void handleFloor(int floor) {
 
     // load pets waiting on this floor
     list_for_each_entry_safe(p, tmp, &floors[floor-1].petsOnFloor, node) {
-        if (!(elevator->currWeight + p->weight > MAX_WEIGHT)){
+        // check if the currWeight + pet is not > Max and if currLoad + 1 is less than or eq to Max
+        if (!(elevator->currWeight + p->weight > MAX_WEIGHT) && (elevator->currLoad+1 <= MAX_PETS)){
             list_del(&p->node);
             list_add_tail(&p->node, &elevator->petsInElevator);
             // update weight in loop
             elevator->currWeight += p->weight;
+            // update load
+            elevator->currLoad++;
         }
     }
 }
