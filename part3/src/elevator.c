@@ -21,7 +21,7 @@ MODULE_LICENSE("GPL");
 #define MAX_FLOORS 5;
 
 int runElevator(void *data);
-void handleFloor(int);
+int handleFloor(int);
 void reCalcWeight(void);
 int isBuilingEmpty(void);
 int findNextFloor(void);
@@ -54,6 +54,7 @@ struct elevator{
     // UP: elevator is moving from a lower floor to a higher floor
     // DOWN: elevator is moving from a higher floor to a lower floor
     enum elevatorState state;     // not sure if fields can be initialized in a struct definition in C - AN
+    // enum elevatorState prevMoveState; // holds the last movement state to preform scan
     int currFloor; // 1 - 5
     int currLoad; // max pets is 5
     int currWeight; // max weight is 50lbs
@@ -102,6 +103,8 @@ int start_elevator(void) {
         INIT_LIST_HEAD(&floors[i].petsOnFloor);
     }
 
+    runElevator();
+
 	printk(KERN_NOTICE "elevator started");
     return 0;
 }
@@ -149,32 +152,57 @@ int stop_elevator(void) {
 }
 
 // runs elevator; here we will implement the logic of the elevator
+// care for locking while sleeping
 int runElevator(void *data){
     while(!kthread_should_stop()){
+        int targetFloor;
         // this assumes the floor array is being edited outside of this run function
         // ie another thread entirely, so likely we are just gonna read it here
 
         // we go next
         if (elevator->state == OFFLINE)
+            ssleep(1); // dont burn my cpu plz
             continue;
 
         // if elevator empty and all floors empty
         if (isBuildingEmpty()) {
             elevator->state = IDLE;
+            ssleep(1); // dont burn my cpu plz
             continue; // go next
         }
 
         switch (elevator->state){
             case IDLE:
+                targetFloor = findNextFloor();
+                if (targetFloor > elevator->currFloor){
+                    elevator->state = UP; 
+                }else if(targetFloor < elevator->currFloor){
+                    elevator->state = DOWN;
+                }else{
+                    elevator->state = LOADING;
+                }
                 break;
             case LOADING:
-                ssleep(1); // fake 1 sec load
+                if (handleFloor(elevator->currFloor)) // if we did a load on/off
+                    ssleep(1); // fake 1 sec load // then sleep
+                targetFloor = findNextFloor();
+                if (targetFloor > elevator->currFloor){
+                    elevator->state = UP; 
+                }else if(targetFloor < elevator->currFloor){
+                    elevator->state = DOWN;
+                }else{
+                    elevator->state = LOADING;
+                }
                 break;
             case UP:
                 ssleep(2); // fake 2 sec move
+                elevator->currFloor++;
+                elevator->state = LOADING;
                 break;
             case DOWN:
                 ssleep(2); // fake 2 sec move
+                elevator->currFloor--;
+                elevator->state = LOADING;
                 break;
         }
     }
@@ -184,7 +212,9 @@ int runElevator(void *data){
 // handles movement of pets between elevator and floor
 // should lock before running function
 // and another before handling the array of floors
-void handleFloor(int floor) {
+// returns false if nothing was loaded, true if something was
+int handleFloor(int floor) {
+    int ifLoad = 0;
     struct pet *p, *tmp;
 
     // unload pets whose dest == floor
@@ -194,6 +224,7 @@ void handleFloor(int floor) {
             list_del(&p->node);
             kfree(p);
             elevator->currLoad--;
+            ifLoad++;
         }
     }
     
@@ -209,8 +240,10 @@ void handleFloor(int floor) {
             elevator->currWeight += p->weight;
             // update load
             elevator->currLoad++;
+            ifLoad++;
         }
     }
+    return ifLoad;
 }
 
 void reCalcWeight(void){
@@ -237,6 +270,26 @@ int isBuilingEmpty(void){
     }
      
     return 1;
+}
+
+// elevator will service what is has first
+// ie it will return the dest floor of the first
+// pet in the list
+// if there are no pets go to the first floor that has pets
+int findNextFloor(void){
+    struct pet *p;
+    if (!list_empty(&elevator->petsInElevator)){
+        // get dest of first
+        return list_first_entry(&elevator->petsInElevator, struct pet, node)->dest;
+    }else{
+        int i;
+        for (i = 0; i < MAX_FLOORS; i++){
+            if (!list_empty(&floors[i].petsOnFloor)){
+                return i+1;
+            }
+        }
+    }
+    return elevator->currFloor; // default
 }
 
 static struct proc_dir_entry* elevator_entry;
