@@ -6,6 +6,7 @@
 #include <linux/kthread.h>
 #include <linux/sched.h>
 #include <linux/delay.h>
+#include <linux/mutex.h>
 
 MODULE_LICENSE("GPL");
 // MODULE_AUTHOR("cop4610t");
@@ -14,6 +15,10 @@ MODULE_LICENSE("GPL");
 #define ENTRY_NAME "elevator" // for creating procfile, the name
 #define PERMS 0644 // its perms
 #define PARENT NULL // its parents
+
+#define MAX_PETS 5;
+#define MAX_WEIGHT 50;
+#define MAX_FLOORS 5;
 
 int runElevator(void);
 // declaring the syscall functions
@@ -52,7 +57,7 @@ struct elevator{
 };
 
 // one elevator global
-static struct elevator *elevator;
+static struct elevator *elevator;       // needs mutex?
 
 struct pet{
     // 0. Chihuahua: 3 lbs
@@ -71,6 +76,9 @@ struct floor{
 };
 
 static struct floor floors[5]; // simulates our building; requests add to here
+
+// Each kernel thread is expected to handle a distinct responsibility within the elevator system
+// e.g. processing requests (issue_request), controlling the elevator movement (runElevator), or handling stop operations (stop_elevator).
 
 // syscall function for start elevator
 int start_elevator(void) {
@@ -96,6 +104,23 @@ int start_elevator(void) {
 // syscall function for issue request
 // should call a worker that handles the request in a thread
 int issue_request(int start_floor, int destination_floor, int type) {
+    struct pet *p;
+
+    // return 1 if request is invalid (out of range or invalid type)
+    if (start_floor < 1 || start_floor > MAX_FLOORS || destintation_floor > MAX_FLOORS || destination_floor < 1)
+        return 1;
+
+    p = kmalloc(sizeof(*p), GFP_KERNEL);
+
+    p->start = start_floor;
+    p->dest = destination_floor;
+    p->type = type;
+    INIT_LIST_HEAD(&p->node);
+
+    //mutex_lock(&start_floor_lock);
+    list_add_tail(&p->node, &floors[start_floor-1].petsOnFloor);
+    //mutex_unlock(&start_floor_lock);
+
     return 0;
 }
 
@@ -118,15 +143,11 @@ int stop_elevator(void) {
     return 0;
 }
 
-// Each kernel thread is expected to handle a distinct responsibility within the elevator system
-// e.g. processing requests, controlling the elevator movement, or handling stop operations.
-
 // runs elevator; here we will implement the logic of the elevator
 int runElevator(void *data){
     while(!kthread_should_stop()){
-        ssleep(1);
+        ssleep(2);
     }
-    //printk(KERN_NOTICE "Elevator thread has terminated\n");
     return 0;
 }
 
