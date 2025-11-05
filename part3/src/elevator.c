@@ -75,7 +75,7 @@ struct floor{
     struct list_head petsOnFloor; // list of pets on floor
 };
 
-static struct floor floors[5]; // simulates our building; requests add to here
+static struct floor floors[MAX_FLOORS]; // simulates our building; requests add to here
 
 // Each kernel thread is expected to handle a distinct responsibility within the elevator system
 // e.g. processing requests (issue_request), controlling the elevator movement (runElevator), or handling stop operations (stop_elevator).
@@ -93,7 +93,7 @@ int start_elevator(void) {
     elevator->state = IDLE;
 
     int i;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < MAX_FLOORS; i++) {
         INIT_LIST_HEAD(&floors[i].petsOnFloor);
     }
 
@@ -131,7 +131,7 @@ int stop_elevator(void) {
     // free pets on floors
     struct pet *p, *tmp;
     int i = 0;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < MAX_FLOORS; i++) {
         list_for_each_entry_safe(p, tmp, &floors[i].petsOnFloor, node) {
             list_del(&p->node);  // remove from the list
             kfree(p);            // free the memory
