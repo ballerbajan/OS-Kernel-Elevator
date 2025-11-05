@@ -20,10 +20,11 @@ MODULE_LICENSE("GPL");
 #define MAX_WEIGHT 50
 #define MAX_FLOORS 5
 
-int runElevator(void *data);
+int runElevator(void); // testing compilation
+// int runElevator(void *data);
 int handleFloor(int);
 void reCalcWeight(void);
-int isBuilingEmpty(void);
+int isBuildingEmpty(void);
 int findNextFloor(void);
 // declaring the syscall functions
 int start_elevator(void);                                                           // starts the elevator to pick up and drop off passengers
@@ -115,7 +116,7 @@ int issue_request(int start_floor, int destination_floor, int type) {
     struct pet *p;
 
     // return 1 if request is invalid (out of range or invalid type)
-    if (start_floor < 1 || start_floor > MAX_FLOORS || destintation_floor > MAX_FLOORS || destination_floor < 1)
+    if (start_floor < 1 || start_floor > MAX_FLOORS || destination_floor > MAX_FLOORS || destination_floor < 1)
         return 1;
 
     p = kmalloc(sizeof(*p), GFP_KERNEL);
@@ -153,16 +154,18 @@ int stop_elevator(void) {
 
 // runs elevator; here we will implement the logic of the elevator
 // care for locking while sleeping
-int runElevator(void *data){
+int runElevator(void){ // testing complilation
+// int runElevator(void *data){
     while(!kthread_should_stop()){
         int targetFloor;
         // this assumes the floor array is being edited outside of this run function
         // ie another thread entirely, so likely we are just gonna read it here
 
         // we go next
-        if (elevator->state == OFFLINE)
+        if (elevator->state == OFFLINE){
             ssleep(1); // dont burn my cpu plz
             continue;
+        }
 
         // if elevator empty and all floors empty
         if (isBuildingEmpty()) {
@@ -203,6 +206,9 @@ int runElevator(void *data){
                 ssleep(2); // fake 2 sec move
                 elevator->currFloor--;
                 elevator->state = LOADING;
+                break;
+            case OFFLINE:
+                // nothing for now
                 break;
         }
     }
@@ -257,9 +263,9 @@ void reCalcWeight(void){
 
 // checks to see if the whole building is empty
 // this way we can go idle
-int isBuilingEmpty(void){
+int isBuildingEmpty(void){
     int i;
-    struct pet *p;
+    // struct pet *p;
 
     if(!list_empty(&elevator->petsInElevator)) // check the elevator
         return 0;
@@ -277,7 +283,7 @@ int isBuilingEmpty(void){
 // pet in the list
 // if there are no pets go to the first floor that has pets
 int findNextFloor(void){
-    struct pet *p;
+    // struct pet *p;
     if (!list_empty(&elevator->petsInElevator)){
         // get dest of first
         return list_first_entry(&elevator->petsInElevator, struct pet, node)->dest;
