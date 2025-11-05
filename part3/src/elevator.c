@@ -16,9 +16,9 @@ MODULE_LICENSE("GPL");
 #define PERMS 0644 // its perms
 #define PARENT NULL // its parents
 
-#define MAX_PETS 5;
-#define MAX_WEIGHT 50;
-#define MAX_FLOORS 5;
+#define MAX_PETS 5
+#define MAX_WEIGHT 50
+#define MAX_FLOORS 5
 
 int runElevator(void *data);
 int handleFloor(int);
