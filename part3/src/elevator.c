@@ -44,7 +44,7 @@ struct elevator{
     // LOADING: elevator is stopped on a floor to load and unload pets
     // UP: elevator is moving from a lower floor to a higher floor
     // DOWN: elevator is moving from a higher floor to a lower floor
-    enum elevatorState state = OFFLINE;
+    enum elevatorState state;     // not sure if fields can be initialized in a struct definition in C - AN
     int currFloor; // 1 - 5
     int currLoad; // max pets is 5
     struct list_head petsInElevator; // linked list of pets
@@ -107,7 +107,7 @@ int stop_elevator(void) {
     struct pet *p, *tmp;
     int i = 0;
     for (i = 0; i < 5; i++) {
-        list_for_each_entry_safe(p, tmp, &floor[i].petsOnFloor, node) {
+        list_for_each_entry_safe(p, tmp, &floors[i].petsOnFloor, node) {
             list_del(&p->node);  // remove from the list
             kfree(p);            // free the memory
         }
@@ -118,11 +118,16 @@ int stop_elevator(void) {
     return 0;
 }
 
-// runs elevator; here we will implement the logic of the elevator
-int runElevator(void){
-    while(1){
+// Each kernel thread is expected to handle a distinct responsibility within the elevator system
+// e.g. processing requests, controlling the elevator movement, or handling stop operations.
 
+// runs elevator; here we will implement the logic of the elevator
+int runElevator(void *data){
+    while(!kthread_should_stop()){
+        ssleep(1);
     }
+    //printk(KERN_NOTICE "Elevator thread has terminated\n");
+    return 0;
 }
 
 static struct proc_dir_entry* elevator_entry;
@@ -132,11 +137,15 @@ static ssize_t elevator_read(struct file *file, char __user *ubuf, size_t count,
     char buf[1000];
     int len = 0;
 
-    len = sprintf(buf, "Elevator state: \n");
-    len += sprintf(buf + len, "Current floor: \n");
-    len += sprintf(buf + len, "Current load: \n");
-    len += sprintf(buf + len, "Elevator status: \n");
-    // you can finish the rest.
+    // check if elevator is offline
+    if (!elevator) {
+        len = sprintf(buf, "Elevator state: OFFLINE\n");
+        return simple_read_from_buffer(ubuf, count, ppos, buf, len);
+    }
+
+    len += sprintf(buf, "Elevator state: %d\n", elevator->state);
+    len += sprintf(buf + len, "Current floor: %d\n", elevator->currFloor);
+    len += sprintf(buf + len, "Current load: %d\n", elevator->currLoad);
 
     return simple_read_from_buffer(ubuf, count, ppos, buf, len); // better than copy_from_user
 }
