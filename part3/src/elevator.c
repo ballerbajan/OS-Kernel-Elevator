@@ -20,7 +20,9 @@ MODULE_LICENSE("GPL");
 #define MAX_WEIGHT 50;
 #define MAX_FLOORS 5;
 
-int runElevator(void);
+int runElevator(void *data);
+void handleFloor(int);
+void reCalcWeight(void);
 // declaring the syscall functions
 int start_elevator(void);                                                           // starts the elevator to pick up and drop off passengers
 int issue_request(int start_floor, int destination_floor, int type);                // add passengers requests to specific floors
@@ -52,8 +54,8 @@ struct elevator{
     enum elevatorState state;     // not sure if fields can be initialized in a struct definition in C - AN
     int currFloor; // 1 - 5
     int currLoad; // max pets is 5
+    int currWeight; // max weight is 50lbs
     struct list_head petsInElevator; // linked list of pets
-    // max weight is 50lbs
 };
 
 // one elevator global
@@ -88,6 +90,7 @@ int start_elevator(void) {
     elevator = kmalloc(sizeof(*elevator), GFP_KERNEL);
     elevator->currFloor = 1;
     elevator->currLoad = 0;
+    elevator->currWeight = 0;
     INIT_LIST_HEAD(&elevator->petsInElevator);
 
     elevator->state = IDLE;
@@ -150,6 +153,44 @@ int runElevator(void *data){
     }
     return 0;
 }
+
+// handles movement of pets between elevator and floor
+// should lock before running function
+// and another before handling the array of floors
+void handleFloor(int floor) {
+    struct pet *p, *tmp;
+
+    // unload pets whose dest == floor
+    // they just disappear
+    list_for_each_entry_safe(p, tmp, &elevator->petsInElevator, node) {
+        if (p->dest == floor) {
+            list_del(&p->node);
+            kfree(p);
+        }
+    }
+    
+    reCalcWeight();
+
+    // load pets waiting on this floor
+    list_for_each_entry_safe(p, tmp, &floors[floor-1].petsOnFloor, node) {
+        if (!(elevator->currWeight + p->weight > MAX_WEIGHT)){
+            list_del(&p->node);
+            list_add_tail(&p->node, &elevator->petsInElevator);
+            // update weight in loop
+            elevator->currWeight += p->weight;
+        }
+    }
+}
+
+void reCalcWeight(void){
+    struct pet *p;
+    elevator->currWeight = 0;
+    // update weight of the elevator, do not add any pet that will exceed max weight
+    list_for_each_entry(p, &elevator->petsInElevator, node){
+        elevator->currWeight += p->weight;
+    }
+}
+
 
 static struct proc_dir_entry* elevator_entry;
 
