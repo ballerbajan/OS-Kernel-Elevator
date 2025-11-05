@@ -23,6 +23,8 @@ MODULE_LICENSE("GPL");
 int runElevator(void *data);
 void handleFloor(int);
 void reCalcWeight(void);
+int isBuilingEmpty(void);
+int findNextFloor(void);
 // declaring the syscall functions
 int start_elevator(void);                                                           // starts the elevator to pick up and drop off passengers
 int issue_request(int start_floor, int destination_floor, int type);                // add passengers requests to specific floors
@@ -149,7 +151,32 @@ int stop_elevator(void) {
 // runs elevator; here we will implement the logic of the elevator
 int runElevator(void *data){
     while(!kthread_should_stop()){
-        ssleep(2);
+        // this assumes the floor array is being edited outside of this run function
+        // ie another thread entirely, so likely we are just gonna read it here
+
+        // we go next
+        if (elevator->state == OFFLINE)
+            continue;
+
+        // if elevator empty and all floors empty
+        if (isBuildingEmpty()) {
+            elevator->state = IDLE;
+            continue; // go next
+        }
+
+        switch (elevator->state){
+            case IDLE:
+                break;
+            case LOADING:
+                ssleep(1); // fake 1 sec load
+                break;
+            case UP:
+                ssleep(2); // fake 2 sec move
+                break;
+            case DOWN:
+                ssleep(2); // fake 2 sec move
+                break;
+        }
     }
     return 0;
 }
@@ -191,6 +218,22 @@ void reCalcWeight(void){
     }
 }
 
+// checks to see if the whole building is empty
+// this way we can go idle
+int isBuilingEmpty(void){
+    int i;
+    struct pet *p;
+
+    if(!list_empty(&elevator->petsInElevator)) // check the elevator
+        return 0;
+    
+    for (i = 0; i< MAX_FLOORS; i++){
+        if (!list_empty(&floors[i].petsOnFloor)) // check each floor
+            return 0;
+    }
+     
+    return 1;
+}
 
 static struct proc_dir_entry* elevator_entry;
 
