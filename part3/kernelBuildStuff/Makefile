@@ -1,3 +1,4 @@
+<<<<<<<< HEAD:part3/kernelBuildStuff/Makefile
 # SPDX-License-Identifier: GPL-2.0
 VERSION = 6
 PATCHLEVEL = 16
@@ -2149,3 +2150,16 @@ FORCE:
 # Declare the contents of the PHONY variable as phony.  We keep that
 # information in a variable so we can use it in if_changed and friends.
 .PHONY: $(PHONY)
+========
+obj-m += src/elevator.o
+
+all:
+	# we are running kernel build enviroment
+	# shell cmd is how we run shell cmds in make
+	# -C change dir
+	make -C /lib/modules/$(shell uname -r)/build M=$(PWD) modules
+
+clean:
+	make -C /lib/modules/$(shell uname -r)/build M=$(PWD) clean
+	
+>>>>>>>> origin/part3:part3/Makefile
