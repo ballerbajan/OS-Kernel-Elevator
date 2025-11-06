@@ -126,6 +126,24 @@ int issue_request(int start_floor, int destination_floor, int type) {
     p->type = type;
     INIT_LIST_HEAD(&p->node);
 
+    switch (type){
+        case 0: // Chihuahua
+            p->weight = 3;
+            break;
+        case 1: // Pug
+            p->weight = 14;
+            break;
+        case 2: // Pughuahua
+            p->weight = 10;
+            break;
+        case 3: // Dachshund
+            p->weight = 16;
+            break;
+        default:
+            return 1;
+            break;
+    }
+
     //mutex_lock(&start_floor_lock);
     list_add_tail(&p->node, &floors[start_floor-1].petsOnFloor);
     //mutex_unlock(&start_floor_lock);
