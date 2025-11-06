@@ -86,6 +86,12 @@ static struct floor floors[MAX_FLOORS]; // simulates our building; requests add 
 
 // Each kernel thread is expected to handle a distinct responsibility within the elevator system
 // e.g. processing requests (issue_request), controlling the elevator movement (runElevator), or handling stop operations (stop_elevator).
+//static struct task_struct *elevatorThread; // thread for controlling elevator
+struct elevatorThread {
+    struct task_struct *kthread;
+    struct mutex lock;
+};
+
 
 // syscall function for start elevator
 int start_elevator(void) {
@@ -105,7 +111,9 @@ int start_elevator(void) {
         INIT_LIST_HEAD(&floors[i].petsOnFloor);
     }
 
-    runElevator();
+    //runElevator();
+    // run elevator as a kthread
+    elevatorThread = kthread_run(runElevator, NULL, "elevatorThread");
 
 	printk(KERN_NOTICE "elevator started");
     return 0;
@@ -166,6 +174,12 @@ int stop_elevator(void) {
         }
     }
 
+    // set state to OFFLINE
+    // check that ptr != NULL
+    if (elevatorThread) {
+        kthread_stop(elevatorThread);
+    }
+
     // free elevator
     kfree(elevator);
     return 0;
@@ -173,8 +187,8 @@ int stop_elevator(void) {
 
 // runs elevator; here we will implement the logic of the elevator
 // care for locking while sleeping
-int runElevator(void){ // testing complilation
-// int runElevator(void *data){
+//int runElevator(void){ // testing complilation
+int runElevator(void * data){
     while(!kthread_should_stop()){
         int targetFloor;
         // this assumes the floor array is being edited outside of this run function
