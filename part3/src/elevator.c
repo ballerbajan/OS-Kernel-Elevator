@@ -21,8 +21,8 @@ MODULE_LICENSE("GPL");
 #define MAX_FLOORS 5
 static int pets_serviced = 0; 
 
-int runElevator(void); // testing compilation
-// int runElevator(void *data);
+//int runElevator(void); // testing compilation
+int runElevator(void *data);
 int handleFloor(int);
 void reCalcWeight(void);
 int isBuildingEmpty(void);
@@ -86,11 +86,12 @@ static struct floor floors[MAX_FLOORS]; // simulates our building; requests add 
 
 // Each kernel thread is expected to handle a distinct responsibility within the elevator system
 // e.g. processing requests (issue_request), controlling the elevator movement (runElevator), or handling stop operations (stop_elevator).
-//static struct task_struct *elevatorThread; // thread for controlling elevator
-struct elevatorThread {
+//static struct task_struct *elevator_thread; // thread for controlling elevator
+struct elevator_thread {
     struct task_struct *kthread;
     struct mutex lock;
 };
+static struct elevator_thread elevatorThread;
 
 
 // syscall function for start elevator
@@ -102,6 +103,7 @@ int start_elevator(void) {
     elevator->currFloor = 1;
     elevator->currLoad = 0;
     elevator->currWeight = 0;
+    elevator->state = IDLE;
     INIT_LIST_HEAD(&elevator->petsInElevator);
 
     elevator->state = IDLE;
@@ -113,9 +115,10 @@ int start_elevator(void) {
 
     //runElevator();
     // run elevator as a kthread
-    elevatorThread = kthread_run(runElevator, NULL, "elevatorThread");
+    mutex_init(&elevatorThread.lock);
+    elevatorThread.kthread = kthread_run(runElevator, NULL, "elevator_thread");
 
-	printk(KERN_NOTICE "elevator started");
+	//printk(KERN_NOTICE "elevator started");
     return 0;
 }
 
@@ -129,6 +132,8 @@ int issue_request(int start_floor, int destination_floor, int type) {
         return 1;
 
     p = kmalloc(sizeof(*p), GFP_KERNEL);
+
+    mutex_lock(&elevatorThread.lock); // acquire lock
 
     p->start = start_floor;
     p->dest = destination_floor;
@@ -153,9 +158,9 @@ int issue_request(int start_floor, int destination_floor, int type) {
             break;
     }
 
-    //mutex_lock(&start_floor_lock);
     list_add_tail(&p->node, &floors[start_floor-1].petsOnFloor);
-    //mutex_unlock(&start_floor_lock);
+    
+    mutex_unlock(&elevatorThread.lock); // release lock
 
     return 0;
 }
@@ -176,8 +181,9 @@ int stop_elevator(void) {
 
     // set state to OFFLINE
     // check that ptr != NULL
-    if (elevatorThread) {
-        kthread_stop(elevatorThread);
+    if (elevatorThread.kthread) {
+        kthread_stop(elevatorThread.kthread);
+        elevatorThread.kthread = NULL;
     }
 
     // free elevator
@@ -193,6 +199,11 @@ int runElevator(void * data){
         int targetFloor;
         // this assumes the floor array is being edited outside of this run function
         // ie another thread entirely, so likely we are just gonna read it here
+
+        // acquire lock before changing global states
+        if (mutex_lock_interruptible(&elevatorThread.lock)) {
+            continue;
+        }
 
         // we go next
         if (elevator->state == OFFLINE){
@@ -244,6 +255,9 @@ int runElevator(void * data){
                 // nothing for now
                 break;
         }
+
+        // release lock
+        mutex_unlock(&elevatorThread.lock);
     }
     return 0;
 }
