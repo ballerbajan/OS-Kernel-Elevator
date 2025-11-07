@@ -10,7 +10,7 @@
 
 MODULE_LICENSE("GPL");
 // MODULE_AUTHOR("cop4610t");
-// MODULE_DESCRIPTION("Example of kernel module proc file for elevator");
+MODULE_DESCRIPTION("Example of kernel module proc file for elevator");
 
 #define ENTRY_NAME "elevator" // for creating procfile, the name
 #define PERMS 0644 // its perms
@@ -132,6 +132,11 @@ int start_elevator(void) {
 // syscall function for issue request
 // should call a worker that handles the request in a thread
 int issue_request(int start_floor, int destination_floor, int type) {
+    printk(KERN_INFO "elevator: got syscall params: %d %d %d\n", start_floor, destination_floor, type);
+    if (!elevator) {
+        printk(KERN_INFO "elevator: elevator NULL!\n");
+        return -1;
+    }
     struct pet *p;
 
     // return 1 if request is invalid (out of range or invalid type)
