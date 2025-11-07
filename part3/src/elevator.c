@@ -243,6 +243,8 @@ int runElevator(void * data){
         }
         if (!elevator) {
             mutex_unlock(&elevatorThread.lock);
+            unlocked = true;
+
             ssleep(1);
             continue;
         }
@@ -250,6 +252,8 @@ int runElevator(void * data){
         // we go next
         if (elevator->state == OFFLINE){
             mutex_unlock(&elevatorThread.lock);
+            unlocked = true;
+
             ssleep(1); // dont burn my cpu plz
             continue;
         }
@@ -512,6 +516,10 @@ static int __init elevator_init(void)
     STUB_start_elevator = start_elevator;
 	STUB_issue_request = issue_request;
 	STUB_stop_elevator = stop_elevator;
+
+    printk(KERN_ALERT "STUB_start_elevator = %p\n", STUB_start_elevator);
+    printk(KERN_ALERT "STUB_issue_request = %p\n", STUB_issue_request);
+
 
     // create the procfile and assign it a name
     elevator_entry = proc_create(ENTRY_NAME, PERMS, PARENT, &elevator_fops);
