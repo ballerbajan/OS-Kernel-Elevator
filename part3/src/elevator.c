@@ -100,13 +100,14 @@ int start_elevator(void) {
         return 1; // elevator exists
     
     elevator = kmalloc(sizeof(*elevator), GFP_KERNEL);
+    if (!elevator)
+        return -ENOMEM;
+
     elevator->currFloor = 1;
     elevator->currLoad = 0;
     elevator->currWeight = 0;
     elevator->state = IDLE;
     INIT_LIST_HEAD(&elevator->petsInElevator);
-
-    elevator->state = IDLE;
 
     int i;
     for (i = 0; i < MAX_FLOORS; i++) {
@@ -135,10 +136,16 @@ int issue_request(int start_floor, int destination_floor, int type) {
 
     // return 1 if request is invalid (out of range or invalid type)
     if (start_floor < 1 || start_floor > MAX_FLOORS ||
-        destination_floor > MAX_FLOORS || destination_floor < 1)
-        return 1;
+        destination_floor > MAX_FLOORS || destination_floor < 1) {
+            return 1;
+        }
 
     p = kmalloc(sizeof(*p), GFP_KERNEL);
+
+    if (!elevator || elevator->state == OFFLINE) {
+        kfree(p);
+        return 1;
+    }
 
     p->start = start_floor;
     p->dest = destination_floor;
@@ -221,11 +228,19 @@ int stop_elevator(void) {
 int runElevator(void * data){
     while(!kthread_should_stop()){
         int targetFloor;
+        bool unlocked = false; // keep track of lock state to avoid unlocking twice
         // this assumes the floor array is being edited outside of this run function
         // ie another thread entirely, so likely we are just gonna read it here
 
         // acquire lock before changing global states
-        mutex_lock(&elevatorThread.lock);
+        if (mutex_lock_interruptible(&elevatorThread.lock)) {
+            continue;
+        }
+        if (!elevator) {
+            mutex_unlock(&elevatorThread.lock);
+            ssleep(1);
+            continue;
+        }
 
         // we go next
         if (elevator->state == OFFLINE){
@@ -252,11 +267,21 @@ int runElevator(void * data){
                 }else{
                     elevator->state = LOADING;
                 }
+
                 break;
             case LOADING:
                 if (handleFloor(elevator->currFloor)) { // if we did a load on/off
                     mutex_unlock(&elevatorThread.lock);
+                    unlocked = true;
                     ssleep(1); // fake 1 sec load // then sleep
+                }
+                if (!unlocked) {
+                    // simply determine elevator state if still locked
+                }
+                else {
+                    // otherwise, reacquire lock before proceeding
+                    if (mutex_lock_interruptible(&elevatorThread.lock))
+                        continue;
                 }
                 targetFloor = findNextFloor();
                 if (targetFloor > elevator->currFloor){
@@ -269,22 +294,30 @@ int runElevator(void * data){
                 break;
             case UP:
                 mutex_unlock(&elevatorThread.lock);
+                unlocked = true;
                 ssleep(2); // fake 2 sec move
-                mutex_lock(&elevatorThread.lock);
+                if (mutex_lock_interruptible(&elevatorThread.lock))
+                    continue;
                 elevator->currFloor++;
                 elevator->state = LOADING;
                 break;
             case DOWN:
                 mutex_unlock(&elevatorThread.lock);
+                unlocked = true;
                 ssleep(2); // fake 2 sec move
+                if (mutex_lock_interruptible(&elevatorThread.lock))
+                    continue;
                 elevator->currFloor--;
                 elevator->state = LOADING;
                 break;
             case OFFLINE:
                 // nothing for now
                 break;
+        } // end of switch
+        if (!unlocked){
+            mutex_unlock(&elevatorThread.lock);
         }
-    }
+    } // end of while loop
     return 0;
 }
 
