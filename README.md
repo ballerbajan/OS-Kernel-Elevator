@@ -137,3 +137,6 @@ Each member records their contributions here.
 
 ## Meetings
 Meeting in class
+
+## Bugs
+- **issue_request system call not being called by producer**: Occurs at runtime. All 3 system calls that were added are compiled normally in the kernel, however we were unable to find why exactly issue_request is not properly called when running producer. Each group member double checked the code with the provided slideshows.
