@@ -118,6 +118,12 @@ int start_elevator(void) {
     mutex_init(&elevatorThread.lock);
     elevatorThread.kthread = kthread_run(runElevator, NULL, "elevator_thread");
 
+    if (IS_ERR(elevatorThread.kthread)) {
+        kfree(elevator);
+        elevator = NULL;
+        return -ENOMEM;
+    }
+
 	//printk(KERN_NOTICE "elevator started");
     return 0;
 }
@@ -128,12 +134,11 @@ int issue_request(int start_floor, int destination_floor, int type) {
     struct pet *p;
 
     // return 1 if request is invalid (out of range or invalid type)
-    if (start_floor < 1 || start_floor > MAX_FLOORS || destination_floor > MAX_FLOORS || destination_floor < 1)
+    if (start_floor < 1 || start_floor > MAX_FLOORS ||
+        destination_floor > MAX_FLOORS || destination_floor < 1)
         return 1;
 
     p = kmalloc(sizeof(*p), GFP_KERNEL);
-
-    mutex_lock(&elevatorThread.lock); // acquire lock
 
     p->start = start_floor;
     p->dest = destination_floor;
@@ -154,10 +159,14 @@ int issue_request(int start_floor, int destination_floor, int type) {
             p->weight = 16;
             break;
         default:
+            kfree(p);
             return 1;
             break;
     }
 
+    mutex_lock(&elevatorThread.lock); // acquire lock
+
+    // add request to pets on floor queue
     list_add_tail(&p->node, &floors[start_floor-1].petsOnFloor);
     
     mutex_unlock(&elevatorThread.lock); // release lock
@@ -169,6 +178,19 @@ int issue_request(int start_floor, int destination_floor, int type) {
 int stop_elevator(void) {
     // we need to check to see if there are pets on the elevator and let them off
 
+    // set state to OFFLINE
+    mutex_lock(&elevatorThread.lock);
+    elevator->state = OFFLINE;
+    mutex_unlock(&elevatorThread.lock);
+    
+    if (elevatorThread.kthread) {
+        kthread_stop(elevatorThread.kthread);
+        elevatorThread.kthread = NULL;
+    }
+
+    // free pets on floors and elevator
+    mutex_lock(&elevatorThread.lock); // acquire lock
+
     // free pets on floors
     struct pet *p, *tmp;
     int i = 0;
@@ -179,15 +201,17 @@ int stop_elevator(void) {
         }
     }
 
-    // set state to OFFLINE
-    // check that ptr != NULL
-    if (elevatorThread.kthread) {
-        kthread_stop(elevatorThread.kthread);
-        elevatorThread.kthread = NULL;
+    list_for_each_entry_safe(p, tmp, &elevator->petsInElevator, node) {
+        list_del(&p->node);
+        kfree(p);
     }
+
+    mutex_unlock(&elevatorThread.lock); // release lock
 
     // free elevator
     kfree(elevator);
+    elevator = NULL;
+
     return 0;
 }
 
@@ -201,12 +225,11 @@ int runElevator(void * data){
         // ie another thread entirely, so likely we are just gonna read it here
 
         // acquire lock before changing global states
-        if (mutex_lock_interruptible(&elevatorThread.lock)) {
-            continue;
-        }
+        mutex_lock(&elevatorThread.lock);
 
         // we go next
         if (elevator->state == OFFLINE){
+            mutex_unlock(&elevatorThread.lock);
             ssleep(1); // dont burn my cpu plz
             continue;
         }
@@ -214,6 +237,7 @@ int runElevator(void * data){
         // if elevator empty and all floors empty
         if (isBuildingEmpty()) {
             elevator->state = IDLE;
+            mutex_unlock(&elevatorThread.lock);
             ssleep(1); // dont burn my cpu plz
             continue; // go next
         }
@@ -230,8 +254,10 @@ int runElevator(void * data){
                 }
                 break;
             case LOADING:
-                if (handleFloor(elevator->currFloor)) // if we did a load on/off
+                if (handleFloor(elevator->currFloor)) { // if we did a load on/off
+                    mutex_unlock(&elevatorThread.lock);
                     ssleep(1); // fake 1 sec load // then sleep
+                }
                 targetFloor = findNextFloor();
                 if (targetFloor > elevator->currFloor){
                     elevator->state = UP; 
@@ -242,11 +268,14 @@ int runElevator(void * data){
                 }
                 break;
             case UP:
+                mutex_unlock(&elevatorThread.lock);
                 ssleep(2); // fake 2 sec move
+                mutex_lock(&elevatorThread.lock);
                 elevator->currFloor++;
                 elevator->state = LOADING;
                 break;
             case DOWN:
+                mutex_unlock(&elevatorThread.lock);
                 ssleep(2); // fake 2 sec move
                 elevator->currFloor--;
                 elevator->state = LOADING;
@@ -255,9 +284,6 @@ int runElevator(void * data){
                 // nothing for now
                 break;
         }
-
-        // release lock
-        mutex_unlock(&elevatorThread.lock);
     }
     return 0;
 }
@@ -353,9 +379,12 @@ static ssize_t elevator_read(struct file *file, char __user *ubuf, size_t count,
     char buf[1000];
     int len = 0;
 
+    mutex_lock(&elevatorThread.lock); // acquire lock to prevent values from changing
+
     // check if elevator is offline
     if (!elevator) {
         len = sprintf(buf, "Elevator state: OFFLINE\n");
+        mutex_unlock(&elevatorThread.lock);
         return simple_read_from_buffer(ubuf, count, ppos, buf, len);
     }
 
@@ -429,8 +458,7 @@ static ssize_t elevator_read(struct file *file, char __user *ubuf, size_t count,
     len += sprintf(buf + len, "Number of pets waiting: %d\n", total_waiting);
     len += sprintf(buf + len, "Number of pets serviced: %d\n", pets_serviced);
 
-
-
+    mutex_unlock(&elevatorThread.lock); // release lock
     return simple_read_from_buffer(ubuf, count, ppos, buf, len); // better than copy_from_user
 }
 
