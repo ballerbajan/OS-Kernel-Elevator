@@ -56,11 +56,14 @@ elevator/
 │   ├── Makefile
 │   └── README.md
 ├── part3/
+│   ├── kernelBuildStuff
 │   ├── src/
 │       └── elevator.c
 │   ├── tests/
-│   ├── Makefile
-│   └── sys_call.c
+│   └── syscalls
+│       ├── Makefile
+│       └── syscalls.c
+│   └── Makefile
 ├── Makefile
 └── README.md
 
@@ -84,7 +87,7 @@ Done with just make, trace files in part1/traces
 ## Part 2
 
 ### Compilation
-For a C/C++ example:
+Navigate to part2
 ```bash
 make
 sudo insmod ./my_timer.ko
@@ -99,60 +102,38 @@ cat /proc/timer
 ## Part 3
 
 ### Compilation
-For a C/C++ example:
+Navigate to part3
+```bash
+make
+sudo insmod ./elevator.ko
+```
+Navigate to tests/elevator-test
 ```bash
 make
 ```
-This will build the executable in ...
+This will build the executable in part3/src and tests/elevator-test
+Then will install the module and make the proc file
 ### Execution
 ```bash
-make run
+./producer numRequests
+./consumer --start
+cat /proc/elevator
 ```
-This will run the program ...
+This will run the program and show output via proc file
 
 ## Development Log
 Each member records their contributions here.
 
-### [Member 1]
+### Isiaq Allison
+- oct 12-18 part 1
+- oct 19-25 part 2
+- oct 26-6 part 3
 
-| Date       | Work Completed / Notes |
-|------------|------------------------|
-| YYYY-MM-DD | [Description of task]  |
-| YYYY-MM-DD | [Description of task]  |
-| YYYY-MM-DD | [Description of task]  |
+### George Cooper
+- oct 26-6 part 3
 
-### [Member 2]
-
-| Date       | Work Completed / Notes |
-|------------|------------------------|
-| YYYY-MM-DD | [Description of task]  |
-| YYYY-MM-DD | [Description of task]  |
-| YYYY-MM-DD | [Description of task]  |
-
-
-### [Member 3]
-
-| Date       | Work Completed / Notes |
-|------------|------------------------|
-| YYYY-MM-DD | [Description of task]  |
-| YYYY-MM-DD | [Description of task]  |
-| YYYY-MM-DD | [Description of task]  |
-
+### Ann Nguyen
+- oct 26-6 part 3
 
 ## Meetings
-Document in-person meetings, their purpose, and what was discussed.
-
-| Date       | Attendees            | Topics Discussed | Outcomes / Decisions |
-|------------|----------------------|------------------|-----------------------|
-| YYYY-MM-DD | [Names]              | [Agenda items]   | [Actions/Next steps]  |
-| YYYY-MM-DD | [Names]              | [Agenda items]   | [Actions/Next steps]  |
-| YYYY-MM-DD | [Names]              | [Agenda items]   | [Actions/Next steps]  |
-
-
-
-## Bugs
-- **Bug 1**: This is bug 1.
-- **Bug 2**: This is bug 2.
-- **Bug 3**: This is bug 3.
-
-## Considerations
+Meeting in class
