@@ -3,42 +3,38 @@
 [Description]
 
 ## Group Members
-- **John Doe**: jd19@fsu.edu
-- **Jane Smith**: js19@fsu.edu
-- **Alex Brown**: ab19@fsu.edu
+- **Isiaq Allison**: ioa23@fsu.edu
+- **George Cooper**: gcc21j@fsu.edu
+- **Ann Nguyen**: an22a@fsu.edu
 ## Division of Labor
 
 ### Part 1: System Call Tracing
-- **Responsibilities**: [Description]
-- **Assigned to**: John Doe
+- **Assigned to**: Isiaq Allison
 
 ### Part 2: Timer Kernel Module
-- **Responsibilities**: [Description]
-- **Assigned to**: Jane Smith
+- **Assigned to**: Isiaq Allison
 
 ### Part 3a: Adding System Calls
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown
+- **Assigned to**: Isiaq Allison
+- **Assigned to**: George Cooper
 
 ### Part 3b: Kernel Compilation
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown, Jane Smith
+- **Assigned to**: Isiaq Allison
+- **Assigned to**: George Cooper
 
 ### Part 3c: Threads
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown, Jane Smith
+- **Assigned to**: George Cooper
+- **Assigned to**: Ann Nguyen
 
 ### Part 3d: Linked List
-- **Responsibilities**: [Description]
-- **Assigned to**: Jane Smith
+- **Assigned to**: Isiaq Allison
+- **Assigned to**: Ann Nguyen
 
 ### Part 3e: Mutexes
-- **Responsibilities**: [Description]
-- **Assigned to**: John Doe
+- **Assigned to**: Ann Nguyen
 
 ### Part 3f: Scheduling Algorithm
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown, John Doe
+- **Assigned to**: Isiaq Allison
 
 ## File Listing
 ```
@@ -55,6 +51,7 @@ elevator/
 │   └── Makefile
 ├── part3/
 │   ├── src/
+│       └── elevator.c
 │   ├── tests/
 │   ├── Makefile
 │   └── sys_call.c
@@ -65,8 +62,7 @@ elevator/
 # How to Compile & Execute
 
 ### Requirements
-- **Compiler**: e.g., `gcc` for C/C++, `rustc` for Rust.
-- **Dependencies**: List any libraries or frameworks necessary (rust only).
+- **Compiler**:`gcc`
 
 ## Part 1
 
