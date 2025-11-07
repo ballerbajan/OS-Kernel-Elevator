@@ -41,14 +41,20 @@
 elevator/
 ├── Makefile
 ├── part1/
-│   ├── empty.c
-│   ├── empty.trace
-│   ├── part1.c
-│   ├── part1.trace
+│   ├── bin/
+│   ├── obj/
+│   └── src/
+│       ├── empty.c
+│       └── part1.c
+│   └── traces/
+│       ├── empty.trace
+│       └── part1.trace
 │   └── Makefile
 ├── part2/
 │   ├── src/
-│   └── Makefile
+│       └── my_timer.c 
+│   ├── Makefile
+│   └── README.md
 ├── part3/
 │   ├── src/
 │       └── elevator.c
@@ -67,16 +73,13 @@ elevator/
 ## Part 1
 
 ### Compilation
-For a C/C++ example:
+Navigate to part1
 ```bash
 make
 ```
-This will build the executable in ...
+This will build the executable in part1/bin
 ### Execution
-```bash
-make run
-```
-This will run the program ...
+Done with just make, trace files in part1/traces
 
 ## Part 2
 
@@ -84,14 +87,14 @@ This will run the program ...
 For a C/C++ example:
 ```bash
 make
+sudo insmod ./my_timer.ko
 ```
-This will build the executable in ...
+This will build the executable in part2
+Then will install the module and make the proc file
 ### Execution
 ```bash
-make run
+cat /proc/timer
 ```
-This will run the program ...
-
 
 ## Part 3
 
